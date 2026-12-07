@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# Pi coding agent, wired to the local Inkling server. Safe to re-run.
+# Pi coding agent, wired to the local Qwen4 server. Safe to re-run.
 #
 #   ./scripts/pi.sh                      interactive, in the current folder
 #   ./scripts/pi.sh -p "question"        one-shot answer, then exit
@@ -9,7 +9,7 @@
 #   SANDBOX=1 ./scripts/pi.sh            also stop shell commands writing outside it (macOS sandbox)
 #
 # Pi works on the folder you run it from. Everything it installs or reads
-# (Node packages, config, sessions) stays in inkling-2-mini/pi/.
+# (Node packages, config, sessions) stays in this repo's pi/ folder.
 # =============================================================================
 set -euo pipefail
 CALLER_DIR="$(pwd)"
@@ -49,19 +49,33 @@ fi
 
 # ---------------------------------------------------------------- 3. server
 if curl -sf -m 3 http://127.0.0.1:8080/health >/dev/null; then
-  ok "Inkling server is up on 127.0.0.1:8080"
+  ok "Qwen4 server is up on 127.0.0.1:8080"
 else
-  die "The Inkling server isn't running. Start it in another tab with ./scripts/start-server.sh, then re-run."
+  die "The Qwen4 server isn't running. Start it in another tab with ./scripts/start-server.sh, then re-run."
 fi
 
-# ---------------------------------------------------------------- 4. match Pi's context to the server
+# ---------------------------------------------------------------- 4. match Pi's context and image support to the server
+# Image support: from the server if it reports it, else from the marker start-server.sh writes.
+SERVER_VISION=$(curl -sf -m 3 http://127.0.0.1:8080/props | python3 -c "import sys,json;d=json.load(sys.stdin);m=d.get('modalities');print('' if m is None else int(bool(m.get('vision'))))" 2>/dev/null || true)
+[ -z "$SERVER_VISION" ] && SERVER_VISION=$(cat "$ROOT/.server-vision" 2>/dev/null || echo 1)
+python3 - "$ROOT/pi/agent/models.json" "$SERVER_VISION" <<'PY'
+import json, sys
+path, vision = sys.argv[1], sys.argv[2] == "1"
+d = json.load(open(path))
+m = d["providers"]["local"]["models"][0]
+want = ["text", "image"] if vision else ["text"]
+if m.get("input") != want:
+    m["input"] = want
+    json.dump(d, open(path, "w"), indent=2)
+PY
+if [ "$SERVER_VISION" = "1" ]; then ok "Images: on"; else ok "Images: off (server started with VISION=0)"; fi
 N_CTX=$(curl -sf -m 3 http://127.0.0.1:8080/props | python3 -c "import sys,json;d=json.load(sys.stdin);print((d.get('default_generation_settings') or {}).get('n_ctx') or d.get('n_ctx') or '')" 2>/dev/null || true)
 if [ -n "$N_CTX" ]; then
   python3 - "$ROOT/pi/agent/models.json" "$N_CTX" <<'PY'
 import json, sys
 path, n = sys.argv[1], int(sys.argv[2])
 d = json.load(open(path))
-m = d["providers"]["inkling"]["models"][0]
+m = d["providers"]["local"]["models"][0]
 if m.get("contextWindow") != n:
     m["contextWindow"] = n
     json.dump(d, open(path, "w"), indent=2)

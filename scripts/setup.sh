@@ -1,19 +1,20 @@
 #!/bin/bash
 # =============================================================================
-# Rebuilds everything this repo doesn't store: llama.cpp, the model and Pi.
+# Rebuilds everything this repo doesn't store: llama.cpp, the Qwen4 model and Pi.
 # Safe to re-run: each step checks first and skips what's already there.
 #
-#   ./scripts/setup.sh                      default model (GSQ-RCO-Q2_K_XL, ~9.79 GB)
+#   ./scripts/setup.sh                      default: Qwen4-35B-A3B GSQ-RCO-IQ2_S (12.5 GB)
+#                                           + n-gram table Q8_0 (20.3 GB) + vision projector (0.9 GB)
 #   QUANT=<other GSQ-RCO quant> ./scripts/setup.sh   a different quant
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 
-TAG="b12722-mix-f1c70ea"
+TAG="b13039"
 ASSET="llama-${TAG}-bin-macos-arm64.tar.gz"
-URL="https://github.com/unslothai/llama.cpp/releases/download/${TAG}/${ASSET}"
-SHA256="42225541baae9633ab14baa88618e265088102a8490e02091bdbd6db553abb2e"
+URL="https://github.com/ggml-org/llama.cpp/releases/download/${TAG}/${ASSET}"
+SHA256="22eb455b4d87560774477f0e52eb1e1bd44888e1775a14d77c4748a198f45741"
 PI_VERSION="1.8.0"; PKG="@earendil-works/pi-coding-agent"; NODE_MIN="22.19.0"
 PI_PREFIX="$ROOT/pi/node"
 
@@ -26,7 +27,7 @@ step "1. This Mac"
 [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ] || die "Needs an Apple Silicon Mac."
 ok "Apple Silicon, $(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 )) GiB, macOS $(sw_vers -productVersion)"
 
-step "2. llama.cpp (Unsloth build $TAG)"
+step "2. llama.cpp (ggml-org build $TAG, has Qwen4 support)"
 CUR_TAG="$(cat llama.cpp/.tag 2>/dev/null || echo unknown)"   # no marker = installed by hand, version unknown
 if [ -x llama.cpp/llama-server ] && [ "$CUR_TAG" = "$TAG" ]; then
   ok "Already installed"
@@ -47,8 +48,8 @@ fi
 xattr -dr com.apple.quarantine llama.cpp 2>/dev/null || true
 
 step "3. Model"
-QUANT="${QUANT:-GSQ-RCO-Q2_K_XL}" ./scripts/download-model.sh
-ok "models/inkling.gguf -> $(readlink models/inkling.gguf)"
+QUANT="${QUANT:-GSQ-RCO-IQ2_S}" ./scripts/download-model.sh
+ok "Model files in models/"
 
 step "4. Pi $PI_VERSION"
 node_ok() { command -v node >/dev/null 2>&1 && ver_ge "$(node -v | sed 's/^v//')" "$NODE_MIN"; }
@@ -75,7 +76,7 @@ ok "Scripts executable, pi-playground ready"
 cat <<'MSG'
 
 Done. Next:
-  ./scripts/start-server.sh                 # tab 1 (CTX=32768 UBATCH=128 for a bigger window)
+  ./scripts/start-server.sh                 # tab 1 (CTX=16384 if memory is tight)
   ./scripts/verify.sh                       # tab 2, optional smoke test
   cd pi-playground && ../scripts/pi.sh      # tab 2
 MSG

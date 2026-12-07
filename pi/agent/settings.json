@@ -1,12 +1,12 @@
 {
-  "defaultProvider": "inkling",
-  "defaultModel": "inkling-2-mini",
+  "defaultProvider": "local",
+  "defaultModel": "qwen4-35b-a3b",
   "defaultThinkingLevel": "low",
   "enableInstallTelemetry": false,
   "lastChangelogVersion": "1.8.0",
   "compaction": {
     "enabled": false,
-    "reserveTokens": 8192,
-    "keepRecentTokens": 8601
+    "reserveTokens": 8533,
+    "keepRecentTokens": 8960
   }
 }

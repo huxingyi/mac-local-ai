@@ -1,34 +1,48 @@
-# Inkling 2 Mini on a 16 GB MacBook
+# Qwen4 35B-A3B on a 16 GB MacBook
 
-Local setup for [Inkling 2 Mini](https://thinkingmachines.ai/news/inkling-2-mini/) on an Apple Silicon Mac
-with 16 GB of memory: a llama.cpp server, the 2-bit GSQ-RCO GGUF, and the [Pi](https://pi.dev) coding agent
-tuned for a small context window.
+Local setup for [Qwen4-35B-A3B](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) on an Apple Silicon Mac
+with 16 GB of memory: a llama.cpp server, the 2-bit GSQ-RCO GGUF (IQ2_S) with its n-gram table and vision
+projector, and the [Pi](https://pi.dev) coding agent tuned for a small context window. Reads text and images.
 
-This repo holds scripts and config only. The model (~9.8 GB), llama.cpp and Pi are downloaded again by
-`scripts/setup.sh`, each pinned to a version and checksum-verified.
+(This repo used to run Inkling 2 Mini; it now runs Qwen4.)
+
+This repo holds scripts and config only. The model files (~34 GB in total), llama.cpp and Pi are downloaded
+again by `scripts/setup.sh`, each pinned to a version and checksum-verified.
 
 ## Recover from scratch
 
-    git clone https://github.com/huxingyi/inkling-2-mini.git ~/Workspaces/inkling-2-mini
-    cd ~/Workspaces/inkling-2-mini
+    git clone https://github.com/huxingyi/mac-local-ai.git ~/Workspaces/mac-local-ai
+    cd ~/Workspaces/mac-local-ai
     ./scripts/setup.sh                        # llama.cpp + model + Pi; safe to re-run
 
-Needs: Apple Silicon Mac, ~25 GB free disk, Node.js 22.19+ (nvm is used if present).
+Needs: Apple Silicon Mac, ~40 GB free disk, Node.js 22.19+ (nvm is used if present).
 
 ## Run
 
-    ./scripts/start-server.sh                 # tab 1; asks for sudo once to raise the GPU memory limit
-    ./scripts/verify.sh                       # tab 2, optional: health, speed, tool-call test
+    ./scripts/start-server.sh                 # tab 1; asks for sudo once per boot to raise the GPU memory limit to 12.5 GB
+    ./scripts/verify.sh                       # tab 2, optional: health, speed, tool-call and vision test
     cd pi-playground && ../scripts/pi.sh      # tab 2: Pi in the scratch folder
+
+## Model files (in `models/`)
+
+| File | Size | Role |
+|---|---|---|
+| `Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf` | 12.5 GB | The model (2-bit) |
+| `Qwen4-35B-A3B-ngram-Q8_0.gguf` | 20.3 GB | The model's second shard (n-gram table), shared by every quant; passed with `--ple` and read from disk on demand, so it doesn't need RAM |
+| `mmproj-Qwen4-35B-A3B-BF16.gguf` | 0.9 GB | Vision projector, runs on the GPU |
 
 ## Options
 
 | Command | Effect |
 |---|---|
-| `CTX=16384 ./scripts/start-server.sh` | Tighter context, faster and lighter on 16 GB (default is 24576) |
-| `QUANT=<other quant> ./scripts/start-server.sh` | Use (and download) another quant in `ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF`; Q2 stays the default |
-| `VISION=0 ./scripts/start-server.sh` | Text-only: disables the vision projector (default is `VISION=1`). Vision eats context tokens, so consider `CTX=8192` |
-| `VISION=0 ./scripts/verify.sh` | Skip the vision smoke test (default is enabled) |
+| `CTX=16384 ./scripts/start-server.sh` | Tighter context, faster and lighter on 16 GB (default is 25600) |
+| `MTP=1 ./scripts/start-server.sh` | Turns on MTP speculative decoding (the model's own draft layer). Off by default: slower on 16 GB |
+| `MMPROJ_GPU=0 ./scripts/start-server.sh` | Runs the vision projector on the CPU (slower images, more GPU room for the model). Default: GPU |
+| `WIRED_MB=0 ./scripts/start-server.sh` | GPU memory limit back to the macOS default (~10.7 GB). Default 12800 MB (fastest in `bench/`) |
+| `FIT_TARGET=1536 ./scripts/start-server.sh` | GPU memory kept free for the vision projector (default 1536 MB with images on the GPU) |
+| `QUANT=GSQ-RCO-Q2_K_XL ./scripts/start-server.sh` | Use (and download) another quant in `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`Q2_K_XL`, `IQ3_XXS`, `IQ3_S`); IQ2_S stays the default. The 3-bit ones are tight on 16 GB |
+| `VISION=0 ./scripts/start-server.sh` | Text-only: no vision projector, more GPU room for the model (default `VISION=1` reads images). `pi.sh` and `verify.sh` follow whichever the server was started with |
+| `IMAGE_MAX_TOKENS=2048 ./scripts/start-server.sh` | More detail per image (default 1024). Higher is slower and uses more context |
 | `WORKDIR=~/code/app ./scripts/pi.sh` | Run Pi on another folder |
 | `SANDBOX=1 ./scripts/pi.sh` | macOS sandbox: shell commands can't write outside the work folder |
 | `PI_MAX_TOOL_CHARS=4000 ./scripts/pi.sh` | Tighter cap on each tool result |
@@ -38,13 +52,14 @@ Needs: Apple Silicon Mac, ~25 GB free disk, Node.js 22.19+ (nvm is used if prese
 
 | Path | Purpose |
 |---|---|
-| `scripts/setup.sh` | Rebuilds llama.cpp (Unsloth build `b12827-mix-034de92`), the model and Pi 1.7.0 |
+| `scripts/setup.sh` | Rebuilds llama.cpp (ggml-org build `b13039`, first with Qwen4 support), the model files and Pi 1.8.0 |
 | `scripts/start-server.sh` | `llama-server` on 127.0.0.1:8080, tuned for 16 GB |
-| `scripts/download-model.sh` | Downloads a GGUF from `ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF`, verifies SHA-256; `VISION=0` downloads only the LLM GGUF; default fetches the mmproj projector (`mmproj-Inkling-2-Mini-BF16.gguf`, ~640 MB) alongside it |
-| `scripts/verify.sh` | Smoke test |
+| `scripts/download-model.sh` | Downloads the model, n-gram table and vision projector from `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` and verifies SHA-256; `VISION=0` skips the projector, `ONLY=llm\|ngram\|mmproj` fetches one |
+| `scripts/verify.sh` | Smoke test (text, tool call, image) |
+| `scripts/bench-configs.sh` | Tries several server settings (MTP, context, GPU limit) and reports the speed of each; results in `bench/` |
 | `scripts/bench-context.sh` | Measures context sizes with the real server and Pi; results in `bench/` |
 | `scripts/pi.sh` | Launches Pi; syncs its context window and compaction to the server's `n_ctx` |
-| `pi/agent/models.json` | Local endpoint, sampling, thinking level mapped to `reasoning_effort` |
+| `pi/agent/models.json` | Local endpoint (text + image), sampling, thinking level mapped to `reasoning_effort` (off/low/high/xhigh) |
 | `pi/agent/settings.json` | Defaults (thinking: low) and compaction scaled to the context |
 | `pi/agent/APPEND_SYSTEM.md` | Rules that keep reads, searches and command output small |
 | `pi/agent/extensions/workdir-guard.ts` | Blocks write/edit outside the work folder |

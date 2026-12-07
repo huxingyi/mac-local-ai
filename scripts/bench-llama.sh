@@ -43,7 +43,8 @@ find_build() {
 
 fetch_build() {
   local tag=$1 sha=$2 dest=$3
-  local url="https://github.com/unslothai/llama.cpp/releases/download/$tag/llama-$tag-bin-macos-arm64.tar.gz"
+  local owner=ggml-org; case "$tag" in *-mix-*) owner=unslothai ;; esac   # older pins were Unsloth builds
+  local url="https://github.com/$owner/llama.cpp/releases/download/$tag/llama-$tag-bin-macos-arm64.tar.gz"
   echo "  downloading $url"
   mkdir -p "$dest"
   curl -fL --retry 3 -o "/tmp/$tag.tar.gz" "$url"
@@ -60,7 +61,7 @@ benchmark() {
 import json, sys, time, urllib.request
 port, max_tok, runs, warmup = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 def call():
-    body = json.dumps({"model":"inkling-2-mini","messages":[{"role":"user","content":"Write a 200-word essay on why tokens matter."}],
+    body = json.dumps({"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"Write a 200-word essay on why tokens matter."}],
                        "max_tokens":max_tok,"temperature":0.7}).encode()
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                  data=body, headers={"Content-Type":"application/json"})

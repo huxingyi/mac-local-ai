@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 
 TAG="$(sed -n 's/^TAG="\(.*\)"/\1/p' scripts/setup.sh)"
 PI_VERSION="$(sed -n 's/^PI_VERSION="\([^"]*\)".*/\1/p' scripts/setup.sh)"
-QUANT="${QUANT:-GSQ-RCO-Q2_K_XL}"
-REPO="ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
+QUANT="${QUANT:-GSQ-RCO-IQ2_S}"
+REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
 PKG="@earendil-works/pi-coding-agent"
 PI_PREFIX="pi/node"
 
@@ -17,13 +17,13 @@ new()  { up=1; say "  NEW: $*"; }
 same() { say "  ok:  $*"; }
 warn() { say "  skip: $* (network error or not installed)"; }
 
-say "== llama.cpp (Unsloth build) =="
+say "== llama.cpp (ggml-org build) =="
 CUR_TAG="$(cat llama.cpp/.tag 2>/dev/null || echo unknown)"
 say "  installed: ${CUR_TAG} (${TAG} pinned)"
-latest="$(curl -sfL --max-time 20 https://api.github.com/repos/unslothai/llama.cpp/releases/latest | /usr/bin/python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])" 2>/dev/null)"
+latest="$(curl -sfL --max-time 20 https://api.github.com/repos/ggml-org/llama.cpp/releases/latest | /usr/bin/python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])" 2>/dev/null)"
 if [ -n "$latest" ]; then
-  [ "$latest" = "$CUR_TAG" ] && same "unslothai/llama.cpp $CUR_TAG (latest)" \
-    || new "unslothai/llama.cpp $latest (pinned: $TAG) — bump TAG/URL/SHA256 in setup.sh"
+  [ "$latest" = "$CUR_TAG" ] && same "ggml-org/llama.cpp $CUR_TAG (latest)" \
+    || new "ggml-org/llama.cpp $latest (pinned: $TAG) — bump TAG/URL/SHA256 in setup.sh"
   [ "$TAG" != "$latest" ] && say "    note: setup.sh also pins $TAG; re-checking via GitHub says $latest"
 else
   warn "GitHub API"
@@ -46,7 +46,7 @@ else
 fi
 
 say "== Model ($REPO) =="
-cur_file="$(readlink -f models/inkling.gguf 2>/dev/null)"
+cur_file="$(ls models/*"$QUANT"*-00001-of-*.gguf 2>/dev/null | head -1)"
 say "  current quant: $QUANT"
 info="$(curl -sfL --max-time 30 "https://huggingface.co/api/models/$REPO/tree/main?recursive=true" 2>/dev/null)"
 if [ -n "$info" ]; then
@@ -55,7 +55,7 @@ import sys, json
 path = None
 for f in json.load(sys.stdin):
     p = f.get('path', '')
-    if '$QUANT' in p: path = p; break
+    if '$QUANT' in p and p.endswith('.gguf'): path = p; break
 print(path or '')" 2>/dev/null)"
   if [ -n "$found" ]; then
     same "$QUANT present in repo: $found"
@@ -64,17 +64,17 @@ import sys, json
 for f in json.load(sys.stdin):
     p = f.get('path', '')
     if p == '$found': print(f.get('lfs', {}).get('oid', '')); break" 2>/dev/null)"
-    if [ -n "$sha" ] && [ -f models/inkling.gguf ]; then
-      got="$(shasum -a 256 models/inkling.gguf | cut -d' ' -f1)"
+    if [ -n "$sha" ] && [ -n "$cur_file" ]; then
+      got="$(shasum -a 256 "$cur_file" | cut -d' ' -f1)"
       if [ "$got" = "$sha" ]; then
-        same "models/inkling.gguf matches HF checksum ($got)"
+        same "$cur_file matches HF checksum ($got)"
       else
         new "model file hash mismatch (got $got, HF has $sha) — re-run download-model.sh"
       fi
-    elif [ -f models/inkling.gguf ]; then
+    elif [ -n "$cur_file" ]; then
       warn "no SHA in HF response for $found"
     else
-      new "models/inkling.gguf not found"
+      new "$QUANT model file not found in models/"
     fi
   else
     new "$QUANT not found in $REPO — check the file list in download-model.sh"
@@ -82,7 +82,7 @@ for f in json.load(sys.stdin):
   new_quants="$(printf '%s' "$info" | /usr/bin/python3 -c "
 import sys, json, re
 names = [f.get('path','') for f in json.load(sys.stdin)]
-q = sorted({m.group(0) for n in names for m in [re.search(r'(UD-[A-Za-z0-9_]+)', n)] if m})
+q = sorted({m.group(1) for n in names for m in [re.search(r'(GSQ-RCO-[A-Za-z0-9_]+?)-0000', n)] if m})
 print(', '.join(q))" 2>/dev/null)"
   same "available quants: ${new_quants:-unknown}"
 else

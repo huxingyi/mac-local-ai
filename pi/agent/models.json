@@ -1,40 +1,34 @@
 {
   "$schema": "https://pi.dev/schemas/models.schema.json",
   "providers": {
-    "inkling": {
+    "local": {
       "baseUrl": "http://127.0.0.1:8080/v1",
       "api": "openai-completions",
       "apiKey": "local-no-key",
       "compat": {
         "maxTokensField": "max_tokens",
         "supportsDeveloperRole": false,
-        "supportsReasoningEffort": false,
-        "thinkingFormat": "chat-template",
-        "chatTemplateKwargs": {
-          "reasoning_effort": {
-            "$var": "thinking.effort"
-          }
-        }
+        "supportsReasoningEffort": true,
+        "thinkingFormat": "openai"
       },
       "models": [
         {
-          "id": "inkling-2-mini",
-          "name": "Inkling 2 Mini (local llama.cpp, GSQ-RCO-Q2_K_XL)",
+          "id": "qwen4-35b-a3b",
+          "name": "Qwen4 35B-A3B (local llama.cpp, GSQ-RCO-IQ2_S)",
           "reasoning": true,
           "thinkingLevelMap": {
-            "off": "none",
-            "minimal": "minimal",
+            "off": "off",
+            "minimal": "low",
             "low": "low",
-            "medium": "medium",
+            "medium": "high",
             "high": "high",
-            "xhigh": null,
+            "xhigh": "xhigh",
             "max": null
           },
           "input": [
-            "text",
-            "image"
+            "text"
           ],
-          "contextWindow": 24576,
+          "contextWindow": 25600,
           "maxTokens": 4096,
           "cost": {
             "input": 0,
@@ -44,8 +38,8 @@
           },
           "samplingParams": {
             "temperature": 1.0,
-            "top_p": 1.0,
-            "top_k": 0,
+            "top_p": 0.95,
+            "top_k": 20,
             "min_p": 0.0
           }
         }
