@@ -2,7 +2,7 @@
 # Starts llama-server with Qwen4-35B-A3B (2-bit GSQ-RCO) tuned for a 16 GB Apple Silicon Mac. Leave this terminal open.
 #   CTX=16384 ./scripts/start-server.sh       smaller context if memory is tight (default 25600)
 #   MTP=1 ./scripts/start-server.sh           turn on the built-in draft layer (was slower on 16 GB; off by default)
-#   VISION=0 ./scripts/start-server.sh        text only (no vision projector); VISION=1 (default) reads images
+#   VISION=1 ./scripts/start-server.sh        load the vision projector and read images; default is text only
 #   QUANT=GSQ-RCO-Q2_K_XL ./scripts/start-server.sh   another quant (downloaded if missing)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,7 +27,7 @@ CTX="${CTX:-25600}"
 # without images. Needs your password when it changes (once per boot).
 WIRED_TEXT=12800
 WIRED_VISION=12800
-if [ "${VISION:-1}" = "0" ]; then WIRED_MB="${WIRED_MB:-$WIRED_TEXT}"; else WIRED_MB="${WIRED_MB:-$WIRED_VISION}"; fi
+if [ "${VISION:-0}" = "0" ]; then WIRED_MB="${WIRED_MB:-$WIRED_TEXT}"; else WIRED_MB="${WIRED_MB:-$WIRED_VISION}"; fi
 UBATCH="${UBATCH:-512}"           # smaller (e.g. 128) shrinks working memory so longer contexts fit
 IMAGE_MAX_TOKENS="${IMAGE_MAX_TOKENS:-1024}"   # caps tokens per image; big Retina screenshots otherwise take thousands
 # Vision projector runs on the GPU (default). MMPROJ_GPU=0 moves it to the CPU (slower images, more GPU room for the model).
@@ -35,13 +35,13 @@ MMPROJ_GPU="${MMPROJ_GPU:-1}"
 # GPU memory --fit leaves free (MB). The projector is loaded after --fit has placed the model, so with it on the
 # GPU it needs room for its weights (0.9 GB) and image working memory. 1536 read a 1600x1000 image fine in
 # bench/configs-vision1.md (1024 did too); IMAGE_MAX_TOKENS caps that working memory whatever the image size.
-if [ "${VISION:-1}" != "0" ] && [ "$MMPROJ_GPU" != "0" ]; then FIT_TARGET="${FIT_TARGET:-1536}"; else FIT_TARGET="${FIT_TARGET:-1024}"; fi
+if [ "${VISION:-0}" != "0" ] && [ "$MMPROJ_GPU" != "0" ]; then FIT_TARGET="${FIT_TARGET:-1536}"; else FIT_TARGET="${FIT_TARGET:-1024}"; fi
 # MTP: the model ships a draft layer that guesses the next tokens; the main model checks them in one pass.
 # Off by default: on 16 GB it cost more memory than it saved (14.4 vs 19.9 tok/s in bench/configs-vision0.md).
 _MTP_ARGS=()
 [ "${MTP:-0}" != "0" ] && _MTP_ARGS=(--spec-type draft-mtp --spec-draft-n-max "${MTP_DRAFT:-2}")
 MMPROJ=""
-if [ "${VISION:-1}" != "0" ]; then
+if [ "${VISION:-0}" != "0" ]; then
   MMPROJ=$(ls models/mmproj-*.gguf 2>/dev/null | head -1 || true)
   if [ -z "$MMPROJ" ]; then
     echo "Vision projector not downloaded; fetching it (checksum-verified)"
