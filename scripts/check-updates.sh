@@ -20,11 +20,22 @@ warn() { say "  skip: $* (network error or not installed)"; }
 say "== llama.cpp (ggml-org build) =="
 CUR_TAG="$(cat llama.cpp/.tag 2>/dev/null || echo unknown)"
 say "  installed: ${CUR_TAG} (${TAG} pinned)"
-latest="$(curl -sfL --max-time 20 https://api.github.com/repos/ggml-org/llama.cpp/releases/latest | /usr/bin/python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])" 2>/dev/null)"
-if [ -n "$latest" ]; then
+# /releases/latest points to stable v1.x.y releases without macOS tarballs; nightly bNNNNN builds are prereleases.
+read -r latest latest_sha < <(curl -sfL --max-time 20 "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=15" | /usr/bin/python3 -c "
+import sys, json, re
+for r in json.load(sys.stdin):
+    t = r.get('tag_name', '')
+    if not re.match(r'^b[0-9]+$', t): continue
+    want = f'llama-{t}-bin-macos-arm64.tar.gz'
+    for a in r.get('assets', []):
+        if a.get('name') == want:
+            d = (a.get('digest') or '').removeprefix('sha256:')
+            print(t, d); sys.exit(0)
+" 2>/dev/null || true)
+if [ -n "${latest:-}" ]; then
   [ "$latest" = "$CUR_TAG" ] && same "ggml-org/llama.cpp $CUR_TAG (latest)" \
-    || new "ggml-org/llama.cpp $latest (pinned: $TAG) — bump TAG/URL/SHA256 in setup.sh"
-  [ "$TAG" != "$latest" ] && say "    note: setup.sh also pins $TAG; re-checking via GitHub says $latest"
+    || new "ggml-org/llama.cpp $latest (pinned: $TAG) — bump TAG/SHA256 in setup.sh${latest_sha:+ (sha256: $latest_sha)}"
+  [ "$TAG" != "$latest" ] && say "    note: setup.sh also pins $TAG; GitHub latest nightly is $latest"
 else
   warn "GitHub API"
 fi

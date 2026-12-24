@@ -29,9 +29,9 @@ tc = m.get('tool_calls')
 print('PASS: tool call ->', json.dumps(tc[0]['function'])) if tc else print('FAIL: no tool call. Content:', (m.get('content') or '')[:300])
 "
 
-# Vision test runs if the server was started with images (VISION=1, the default); VISION=0 here skips it.
+# Vision test runs if the server was started with images (VISION=1); default in start-server.sh is VISION=0.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-if [ "${VISION:-$(cat "$ROOT/.server-vision" 2>/dev/null || echo 1)}" = "0" ]; then
+if [ "${VISION:-$(cat "$ROOT/.server-vision" 2>/dev/null || echo 0)}" = "0" ]; then
   echo "== Vision test skipped (server started without images)"
 else
   echo "== Vision test"

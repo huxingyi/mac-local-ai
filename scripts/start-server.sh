@@ -3,7 +3,8 @@
 #   CTX=16384 ./scripts/start-server.sh       smaller context if memory is tight (default 25600)
 #   MTP=1 ./scripts/start-server.sh           turn on the built-in draft layer (was slower on 16 GB; off by default)
 #   VISION=1 ./scripts/start-server.sh        load the vision projector and read images; default is text only
-#   QUANT=GSQ-RCO-Q2_K_XL ./scripts/start-server.sh   another quant (downloaded if missing)
+#   QUANT=GSQ-RCO-Q3_K_XXS ./scripts/start-server.sh  another quant (downloaded if missing)
+#   CACHE_RAM=512 ./scripts/start-server.sh           RAM prompt cache in MB (default 0 to avoid swapping on 16 GB)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 QUANT="${QUANT:-GSQ-RCO-IQ2_S}"
@@ -29,13 +30,14 @@ WIRED_TEXT=12800
 WIRED_VISION=12800
 if [ "${VISION:-0}" = "0" ]; then WIRED_MB="${WIRED_MB:-$WIRED_TEXT}"; else WIRED_MB="${WIRED_MB:-$WIRED_VISION}"; fi
 UBATCH="${UBATCH:-512}"           # smaller (e.g. 128) shrinks working memory so longer contexts fit
+CACHE_RAM="${CACHE_RAM:-0}"       # disables llama-server's default 8 GB RAM prompt cache (avoids swap on 16 GB; active slot KV stays on GPU)
 IMAGE_MAX_TOKENS="${IMAGE_MAX_TOKENS:-1024}"   # caps tokens per image; big Retina screenshots otherwise take thousands
 # Vision projector runs on the GPU (default). MMPROJ_GPU=0 moves it to the CPU (slower images, more GPU room for the model).
 MMPROJ_GPU="${MMPROJ_GPU:-1}"
-# GPU memory --fit leaves free (MB). The projector is loaded after --fit has placed the model, so with it on the
-# GPU it needs room for its weights (0.9 GB) and image working memory. 1536 read a 1600x1000 image fine in
-# bench/configs-vision1.md (1024 did too); IMAGE_MAX_TOKENS caps that working memory whatever the image size.
-if [ "${VISION:-0}" != "0" ] && [ "$MMPROJ_GPU" != "0" ]; then FIT_TARGET="${FIT_TARGET:-1536}"; else FIT_TARGET="${FIT_TARGET:-1024}"; fi
+# GPU memory --fit leaves free (MB). Metal needs ~1024 MB of headroom on 16 GB (512 MB throttled text-only from
+# 20.5 to 14.9 tok/s and OOMed with MTP/vision). Newer llama.cpp builds (b13683+) automatically add mmproj's
+# worst-case memory (~1001 MB for Qwen4 BF16) on top of --fit-target, so 1024 works for both VISION=0 and VISION=1.
+FIT_TARGET="${FIT_TARGET:-1024}"
 # MTP: the model ships a draft layer that guesses the next tokens; the main model checks them in one pass.
 # Off by default: on 16 GB it cost more memory than it saved (14.4 vs 19.9 tok/s in bench/configs-vision0.md).
 _MTP_ARGS=()
@@ -49,7 +51,7 @@ if [ "${VISION:-0}" != "0" ]; then
     MMPROJ=$(ls models/mmproj-*.gguf | head -1)
   fi
 fi
-echo "Model: $MODEL + $NGRAM_FILE | context: $CTX | micro-batch: $UBATCH | GPU memory limit: $WIRED_MB MB | fit margin: $FIT_TARGET MB | vision: ${MMPROJ:-off} (GPU: $MMPROJ_GPU) | MTP: ${MTP:-0}"
+echo "Model: $MODEL + $NGRAM_FILE | context: $CTX | micro-batch: $UBATCH | GPU memory limit: $WIRED_MB MB | fit margin: $FIT_TARGET MB | cache-ram: $CACHE_RAM MB | vision: ${MMPROJ:-off} (GPU: $MMPROJ_GPU) | MTP: ${MTP:-0}"
 _MMPROJ_ARGS=()
 [ -n "$MMPROJ" ] && _MMPROJ_ARGS=(--mmproj "$MMPROJ" --image-max-tokens "$IMAGE_MAX_TOKENS")
 [ -n "$MMPROJ" ] && [ "$MMPROJ_GPU" = "0" ] && _MMPROJ_ARGS+=(--no-mmproj-offload)
@@ -76,5 +78,6 @@ exec ./llama.cpp/llama-server \
   --parallel 1 \
   --flash-attn auto \
   --cache-type-k q8_0 --cache-type-v q8_0 \
+  --cache-ram "$CACHE_RAM" \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 \
   --host 127.0.0.1 --port 8080 ${_MMPROJ_ARGS[@]+"${_MMPROJ_ARGS[@]}"} ${_MTP_ARGS[@]+"${_MTP_ARGS[@]}"}

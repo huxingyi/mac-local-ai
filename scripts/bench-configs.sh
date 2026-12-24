@@ -20,18 +20,16 @@ else DEF_WIRED=$(sed -n 's/^WIRED_VISION=\([0-9]*\)/\1/p' scripts/start-server.s
 if curl -sf -m 2 "$URL/health" >/dev/null; then echo "A server is already running on 8080. Stop it first (Ctrl+C in its tab)."; exit 1; fi
 
 # name | env settings
-# Rounds 1-3 (bench/) set the defaults: MTP off, GPU limit 12.5 GB, 1536 MB kept free for the vision projector.
 # Speeds vary by ~2-4 tok/s between runs of the same setting, so re-run before trusting a small difference.
 if [ "$VISION" = "0" ]; then
 CONFIGS=(
-  "default (MTP off, 25K, GPU 12.5 GB)|"
+  "default (MTP off, 25K, fit 1024, cache-ram 0)|"
   "context 16K|CTX=16384"
+  "MTP on (draft 2)|MTP=1"
 )
 else
 CONFIGS=(
-  "default (GPU 12.5 GB, keep 1536 MB free)|"
-  "keep 2048 MB free|FIT_TARGET=2048"
-  "keep 1024 MB free|FIT_TARGET=1024"
+  "default (GPU 12.5 GB, fit 1024, cache-ram 0)|"
   "context 16K|CTX=16384"
 )
 fi

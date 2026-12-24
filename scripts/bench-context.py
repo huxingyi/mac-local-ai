@@ -19,7 +19,7 @@ PI_TASK = ("Answer three questions about this repo by reading only the files you
            "1) Which llama.cpp TAG does scripts/setup.sh install? 2) What is the default context size (CTX) "
            "in scripts/start-server.sh? 3) Which environment variable makes scripts/pi.sh work "
            "in another folder? Reply with three short lines.")
-PI_EXPECT = ["b13039", "25600", "WORKDIR"]
+PI_EXPECT = ["b13683", "25600", "WORKDIR"]
 
 def log(msg):
     line = f"[{time.strftime('%H:%M:%S')}] {msg}"

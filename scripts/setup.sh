@@ -11,11 +11,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 
-TAG="b13039"
+TAG="b13683"
 ASSET="llama-${TAG}-bin-macos-arm64.tar.gz"
 URL="https://github.com/ggml-org/llama.cpp/releases/download/${TAG}/${ASSET}"
-SHA256="22eb455b4d87560774477f0e52eb1e1bd44888e1775a14d77c4748a198f45741"
-PI_VERSION="1.8.0"; PKG="@earendil-works/pi-coding-agent"; NODE_MIN="22.19.0"
+SHA256="6883f442716abeedd0aedb4cf896a27d2ac20d01a5c0b2acd3bfa02104e240c7"
+PI_VERSION="1.11.0"; PKG="@earendil-works/pi-coding-agent"; NODE_MIN="22.19.0"
 PI_PREFIX="$ROOT/pi/node"
 
 ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -27,13 +27,15 @@ step "1. This Mac"
 [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ] || die "Needs an Apple Silicon Mac."
 ok "Apple Silicon, $(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 )) GiB, macOS $(sw_vers -productVersion)"
 
-step "2. llama.cpp (ggml-org build $TAG, has Qwen4 support)"
+step "2. llama.cpp (ggml-org build $TAG)"
 CUR_TAG="$(cat llama.cpp/.tag 2>/dev/null || echo unknown)"   # no marker = installed by hand, version unknown
 if [ -x llama.cpp/llama-server ] && [ "$CUR_TAG" = "$TAG" ]; then
   ok "Already installed"
 else
   mkdir -p vendor
-  curl -fL --progress-bar -o "vendor/$ASSET" "$URL" || die "Download failed."
+  if [ ! -f "vendor/$ASSET" ] || [ "$(shasum -a 256 "vendor/$ASSET" | cut -d' ' -f1)" != "$SHA256" ]; then
+    curl -fL --progress-bar -o "vendor/$ASSET" "$URL" || die "Download failed."
+  fi
   [ "$(shasum -a 256 "vendor/$ASSET" | cut -d' ' -f1)" = "$SHA256" ] || die "Checksum mismatch; not installing."
   rm -rf "vendor/llama-$TAG"          # leftover from an interrupted run
   tar xzf "vendor/$ASSET" -C vendor

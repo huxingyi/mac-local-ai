@@ -37,11 +37,12 @@ Needs: Apple Silicon Mac, ~40 GB free disk, Node.js 22.19+ (nvm is used if prese
 |---|---|
 | `CTX=16384 ./scripts/start-server.sh` | Tighter context, faster and lighter on 16 GB (default is 25600) |
 | `MTP=1 ./scripts/start-server.sh` | Turns on MTP speculative decoding (the model's own draft layer). Off by default: slower on 16 GB |
-| `MMPROJ_GPU=0 ./scripts/start-server.sh` | Runs the vision projector on the CPU (slower images, more GPU room for the model). Default: GPU |
+| `MMPROJ_GPU=0 ./scripts/start-server.sh` | Runs the vision projector on the CPU (slower images, more GPU room for the model). Default: GPU when `VISION=1` |
 | `WIRED_MB=0 ./scripts/start-server.sh` | GPU memory limit back to the macOS default (~10.7 GB). Default 12800 MB (fastest in `bench/`) |
-| `FIT_TARGET=1536 ./scripts/start-server.sh` | GPU memory kept free for the vision projector (default 1536 MB with images on the GPU) |
-| `QUANT=GSQ-RCO-Q2_K_XL ./scripts/start-server.sh` | Use (and download) another quant in `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`Q2_K_XL`, `IQ3_XXS`, `IQ3_S`); IQ2_S stays the default. The 3-bit ones are tight on 16 GB |
-| `VISION=0 ./scripts/start-server.sh` | Text-only: no vision projector, more GPU room for the model (default `VISION=1` reads images). `pi.sh` and `verify.sh` follow whichever the server was started with |
+| `FIT_TARGET=1024 ./scripts/start-server.sh` | Extra GPU memory `--fit` leaves free (default 1024 MB; `b13683+` adds `mmproj` memory automatically on top) |
+| `CACHE_RAM=512 ./scripts/start-server.sh` | System RAM cap for llama-server's prompt cache (default `0` to prevent swapping on 16 GB; active slot KV stays on GPU) |
+| `QUANT=GSQ-RCO-Q3_K_XXS ./scripts/start-server.sh` | Use (and download) another quant in `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`Q2_K_XL`, `Q3_K_XXS`, `IQ3_XXS`, `IQ3_S`, `Q3_K`); `IQ2_S` stays the default. The 3-bit ones are tight on 16 GB |
+| `VISION=1 ./scripts/start-server.sh` | Enables image input via the vision projector (default `VISION=0` text-only, more GPU room for the model). `pi.sh` and `verify.sh` follow whichever the server was started with |
 | `IMAGE_MAX_TOKENS=2048 ./scripts/start-server.sh` | More detail per image (default 1024). Higher is slower and uses more context |
 | `WORKDIR=~/code/app ./scripts/pi.sh` | Run Pi on another folder |
 | `SANDBOX=1 ./scripts/pi.sh` | macOS sandbox: shell commands can't write outside the work folder |
@@ -52,7 +53,7 @@ Needs: Apple Silicon Mac, ~40 GB free disk, Node.js 22.19+ (nvm is used if prese
 
 | Path | Purpose |
 |---|---|
-| `scripts/setup.sh` | Rebuilds llama.cpp (ggml-org build `b13039`, first with Qwen4 support), the model files and Pi 1.8.0 |
+| `scripts/setup.sh` | Rebuilds llama.cpp (ggml-org build `b13683`), the model files and Pi `1.11.0` |
 | `scripts/start-server.sh` | `llama-server` on 127.0.0.1:8080, tuned for 16 GB |
 | `scripts/download-model.sh` | Downloads the model, n-gram table and vision projector from `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` and verifies SHA-256; `VISION=0` skips the projector, `ONLY=llm\|ngram\|mmproj` fetches one |
 | `scripts/verify.sh` | Smoke test (text, tool call, image) |

@@ -6,7 +6,7 @@
 #   ONLY=llm|ngram|mmproj ./scripts/download-model.sh   just one
 set -euo pipefail
 cd "$(dirname "$0")/.."
-QUANT="${QUANT:-GSQ-RCO-IQ2_S}"      # alternatives: GSQ-RCO-Q2_K_XL, GSQ-RCO-IQ3_XXS, GSQ-RCO-IQ3_S
+QUANT="${QUANT:-GSQ-RCO-IQ2_S}"      # alternatives: GSQ-RCO-Q2_K_XL, GSQ-RCO-Q3_K_XXS (scalar), GSQ-RCO-IQ3_XXS, GSQ-RCO-IQ3_S, GSQ-RCO-Q3_K
 NGRAM="${NGRAM:-ngram-Q8_0}"         # ngram-BF16 is the repo's recommendation (41 GB); Q8_0 (22 GB) suits 16 GB Macs
 REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
 
