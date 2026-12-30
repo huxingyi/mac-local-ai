@@ -1,27 +1,29 @@
 #!/bin/bash
-# Starts llama-server with Qwen4-35B-A3B (2-bit GSQ-RCO) tuned for a 16 GB Apple Silicon Mac. Leave this terminal open.
+# Starts llama-server with Qwen4-35B-A3B (Unsloth Dynamic v3.5, 2-bit UD-IQ2_XS) tuned for a 16 GB Apple Silicon Mac. Leave this terminal open.
 #   CTX=16384 ./scripts/start-server.sh       smaller context if memory is tight (default 25600)
 #   MTP=1 ./scripts/start-server.sh           turn on the built-in draft layer (was slower on 16 GB; off by default)
 #   VISION=1 ./scripts/start-server.sh        load the vision projector and read images; default is text only
-#   QUANT=GSQ-RCO-Q3_K_XXS ./scripts/start-server.sh  another quant (downloaded if missing)
-#   CACHE_RAM=512 ./scripts/start-server.sh           RAM prompt cache in MB (default 0 to avoid swapping on 16 GB)
+#   QUANT=UD-IQ2_S ./scripts/start-server.sh  another quant from unsloth/Qwen4-35B-A3B-GGUF (downloaded if missing)
+#   CACHE_RAM=512 ./scripts/start-server.sh   RAM prompt cache in MB (default 0 to avoid swapping on 16 GB)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-QUANT="${QUANT:-GSQ-RCO-IQ2_S}"
-NGRAM="${NGRAM:-ngram-Q8_0}"
-find_model() { ls models/*"$QUANT"*-00001-of-*.gguf 2>/dev/null | head -1 || true; }
+QUANT="${QUANT:-UD-IQ2_XS}"
+NGRAM="${NGRAM:-Q8_0}"
+NGRAM_PREC="${NGRAM#engram-}"; NGRAM_PREC="${NGRAM_PREC#ngram-}"
+find_model() { ls models/*-"$QUANT"-00001-of-*.gguf 2>/dev/null | head -1 || true; }
 MODEL=$(find_model)
 if [ -z "$MODEL" ]; then
   echo "$QUANT not downloaded yet; fetching it (checksum-verified)"
   ONLY=llm QUANT="$QUANT" ./scripts/download-model.sh
   MODEL=$(find_model)
 fi
-# The n-gram table is the model's second shard; it is shared by every quant and read from disk on demand.
-NGRAM_FILE=$(ls models/*"$NGRAM"*.gguf 2>/dev/null | head -1 || true)
+# The n-gram/engram table is the model's second shard; it is shared by every quant and read from disk on demand.
+find_ngram() { ls models/*-engram-"$NGRAM_PREC".gguf* models/*-ngram-"$NGRAM_PREC".gguf* 2>/dev/null | head -1 || true; }
+NGRAM_FILE=$(find_ngram)
 if [ -z "$NGRAM_FILE" ]; then
-  echo "n-gram table not downloaded yet; fetching it (checksum-verified)"
+  echo "n-gram table ($NGRAM_PREC) not downloaded yet; fetching it (checksum-verified)"
   ONLY=ngram NGRAM="$NGRAM" ./scripts/download-model.sh
-  NGRAM_FILE=$(ls models/*"$NGRAM"*.gguf | head -1)
+  NGRAM_FILE=$(find_ngram)
 fi
 CTX="${CTX:-25600}"
 # GPU memory limit in MB; 0 = macOS default (~10.7 GB on 16 GB). 12.5 GB was fastest in bench/ with and

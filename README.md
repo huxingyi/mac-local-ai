@@ -1,7 +1,7 @@
 # Qwen4 35B-A3B on a 16 GB MacBook
 
-Local setup for [Qwen4-35B-A3B](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) on an Apple Silicon Mac
-with 16 GB of memory: a llama.cpp server, the 2-bit GSQ-RCO GGUF (IQ2_S) with its n-gram table and vision
+Local setup for [Qwen4-35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) on an Apple Silicon Mac
+with 16 GB of memory: a llama.cpp server, the 2-bit Unsloth Dynamic v3.5 GGUF (`UD-IQ2_XS`) with its engram (n-gram) table and vision
 projector, and the [Pi](https://pi.dev) coding agent tuned for a small context window. Reads text and images.
 
 (This repo used to run Inkling 2 Mini; it now runs Qwen4.)
@@ -27,9 +27,9 @@ Needs: Apple Silicon Mac, ~40 GB free disk, Node.js 22.19+ (nvm is used if prese
 
 | File | Size | Role |
 |---|---|---|
-| `Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf` | 12.5 GB | The model (2-bit) |
-| `Qwen4-35B-A3B-ngram-Q8_0.gguf` | 20.3 GB | The model's second shard (n-gram table), shared by every quant; passed with `--ple` and read from disk on demand, so it doesn't need RAM |
-| `mmproj-Qwen4-35B-A3B-BF16.gguf` | 0.9 GB | Vision projector, runs on the GPU |
+| `Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf` | 12.1 GiB (13.0 GB) | The model (2-bit Unsloth Dynamic v3.5) |
+| `Qwen4-35B-A3B-engram-Q8_0.gguf` | 20.3 GiB (21.8 GB) | The model's second shard (per-layer n-gram/engram table), shared by every quant; passed with `--ple` and read from disk on demand, so it doesn't need RAM (`NGRAM=IQ4_NL` downloads a 10.7 GiB / 11.5 GB alternative) |
+| `mmproj-BF16.gguf` | 0.9 GB | Vision projector, runs on the GPU |
 
 ## Options
 
@@ -41,7 +41,7 @@ Needs: Apple Silicon Mac, ~40 GB free disk, Node.js 22.19+ (nvm is used if prese
 | `WIRED_MB=0 ./scripts/start-server.sh` | GPU memory limit back to the macOS default (~10.7 GB). Default 12800 MB (fastest in `bench/`) |
 | `FIT_TARGET=1024 ./scripts/start-server.sh` | Extra GPU memory `--fit` leaves free (default 1024 MB; `b13683+` adds `mmproj` memory automatically on top) |
 | `CACHE_RAM=512 ./scripts/start-server.sh` | System RAM cap for llama-server's prompt cache (default `0` to prevent swapping on 16 GB; active slot KV stays on GPU) |
-| `QUANT=GSQ-RCO-Q3_K_XXS ./scripts/start-server.sh` | Use (and download) another quant in `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`Q2_K_XL`, `Q3_K_XXS`, `IQ3_XXS`, `IQ3_S`, `Q3_K`); `IQ2_S` stays the default. The 3-bit ones are tight on 16 GB |
+| `QUANT=UD-IQ2_S ./scripts/start-server.sh` | Use (and download) another quant in `unsloth/Qwen4-35B-A3B-GGUF` (e.g. `UD-IQ1_M`, `UD-IQ2_XXS`, `UD-IQ2_S`, `UD-IQ2_M`, `UD-Q2_K_XL`, `UD-IQ3_XXS`); `UD-IQ2_XS` stays the default. Larger quants are tight on 16 GB |
 | `VISION=1 ./scripts/start-server.sh` | Enables image input via the vision projector (default `VISION=0` text-only, more GPU room for the model). `pi.sh` and `verify.sh` follow whichever the server was started with |
 | `IMAGE_MAX_TOKENS=2048 ./scripts/start-server.sh` | More detail per image (default 1024). Higher is slower and uses more context |
 | `WORKDIR=~/code/app ./scripts/pi.sh` | Run Pi on another folder |
@@ -55,7 +55,7 @@ Needs: Apple Silicon Mac, ~40 GB free disk, Node.js 22.19+ (nvm is used if prese
 |---|---|
 | `scripts/setup.sh` | Rebuilds llama.cpp (ggml-org build `b13683`), the model files and Pi `1.11.0` |
 | `scripts/start-server.sh` | `llama-server` on 127.0.0.1:8080, tuned for 16 GB |
-| `scripts/download-model.sh` | Downloads the model, n-gram table and vision projector from `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` and verifies SHA-256; `VISION=0` skips the projector, `ONLY=llm\|ngram\|mmproj` fetches one |
+| `scripts/download-model.sh` | Downloads the model, engram table and vision projector from `unsloth/Qwen4-35B-A3B-GGUF` and verifies SHA-256; `VISION=0` skips the projector, `ONLY=llm\|ngram\|mmproj` fetches one |
 | `scripts/verify.sh` | Smoke test (text, tool call, image) |
 | `scripts/bench-configs.sh` | Tries several server settings (MTP, context, GPU limit) and reports the speed of each; results in `bench/` |
 | `scripts/bench-context.sh` | Measures context sizes with the real server and Pi; results in `bench/` |

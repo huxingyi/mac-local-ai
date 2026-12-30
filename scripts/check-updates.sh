@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 
 TAG="$(sed -n 's/^TAG="\(.*\)"/\1/p' scripts/setup.sh)"
 PI_VERSION="$(sed -n 's/^PI_VERSION="\([^"]*\)".*/\1/p' scripts/setup.sh)"
-QUANT="${QUANT:-GSQ-RCO-IQ2_S}"
-REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+QUANT="${QUANT:-UD-IQ2_XS}"
+REPO="unsloth/Qwen4-35B-A3B-GGUF"
 PKG="@earendil-works/pi-coding-agent"
 PI_PREFIX="pi/node"
 
@@ -57,24 +57,25 @@ else
 fi
 
 say "== Model ($REPO) =="
-cur_file="$(ls models/*"$QUANT"*-00001-of-*.gguf 2>/dev/null | head -1)"
+cur_file="$(ls models/*-"$QUANT"-00001-of-*.gguf 2>/dev/null | head -1)"
 say "  current quant: $QUANT"
 info="$(curl -sfL --max-time 30 "https://huggingface.co/api/models/$REPO/tree/main?recursive=true" 2>/dev/null)"
 if [ -n "$info" ]; then
   found="$(printf '%s' "$info" | /usr/bin/python3 -c "
 import sys, json
+q = sys.argv[1]
 path = None
 for f in json.load(sys.stdin):
     p = f.get('path', '')
-    if '$QUANT' in p and p.endswith('.gguf'): path = p; break
-print(path or '')" 2>/dev/null)"
+    if p.startswith(q + '/') and '-00001-of-' in p and p.endswith('.gguf'): path = p; break
+print(path or '')" "$QUANT" 2>/dev/null)"
   if [ -n "$found" ]; then
     same "$QUANT present in repo: $found"
     sha="$(printf '%s' "$info" | /usr/bin/python3 -c "
 import sys, json
+target = sys.argv[1]
 for f in json.load(sys.stdin):
-    p = f.get('path', '')
-    if p == '$found': print(f.get('lfs', {}).get('oid', '')); break" 2>/dev/null)"
+    if f.get('path', '') == target: print(f.get('lfs', {}).get('oid', '')); break" "$found" 2>/dev/null)"
     if [ -n "$sha" ] && [ -n "$cur_file" ]; then
       got="$(shasum -a 256 "$cur_file" | cut -d' ' -f1)"
       if [ "$got" = "$sha" ]; then
@@ -93,7 +94,7 @@ for f in json.load(sys.stdin):
   new_quants="$(printf '%s' "$info" | /usr/bin/python3 -c "
 import sys, json, re
 names = [f.get('path','') for f in json.load(sys.stdin)]
-q = sorted({m.group(1) for n in names for m in [re.search(r'(GSQ-RCO-[A-Za-z0-9_]+?)-0000', n)] if m})
+q = sorted({m.group(1) for n in names for m in [re.search(r'^([^/]+)/Qwen4-35B-A3B-\1-00001-of-', n)] if m})
 print(', '.join(q))" 2>/dev/null)"
   same "available quants: ${new_quants:-unknown}"
 else

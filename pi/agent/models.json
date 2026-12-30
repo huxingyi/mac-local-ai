@@ -14,7 +14,7 @@
       "models": [
         {
           "id": "qwen4-35b-a3b",
-          "name": "Qwen4 35B-A3B (local llama.cpp, GSQ-RCO-IQ2_S)",
+          "name": "Qwen4 35B-A3B (local llama.cpp, UD-IQ2_XS)",
           "reasoning": true,
           "thinkingLevelMap": {
             "off": "off",

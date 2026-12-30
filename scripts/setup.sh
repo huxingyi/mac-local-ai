@@ -3,9 +3,9 @@
 # Rebuilds everything this repo doesn't store: llama.cpp, the Qwen4 model and Pi.
 # Safe to re-run: each step checks first and skips what's already there.
 #
-#   ./scripts/setup.sh                      default: Qwen4-35B-A3B GSQ-RCO-IQ2_S (12.5 GB)
-#                                           + n-gram table Q8_0 (20.3 GB) + vision projector (0.9 GB)
-#   QUANT=<other GSQ-RCO quant> ./scripts/setup.sh   a different quant
+#   ./scripts/setup.sh                      default: Qwen4-35B-A3B Dynamic v3.5 UD-IQ2_XS (12.1 GiB)
+#                                           + engram table Q8_0 (20.3 GiB) + vision projector (0.9 GiB)
+#   QUANT=<other UD quant> ./scripts/setup.sh   a different quant from unsloth/Qwen4-35B-A3B-GGUF
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -50,7 +50,7 @@ fi
 xattr -dr com.apple.quarantine llama.cpp 2>/dev/null || true
 
 step "3. Model"
-QUANT="${QUANT:-GSQ-RCO-IQ2_S}" ./scripts/download-model.sh
+QUANT="${QUANT:-UD-IQ2_XS}" ./scripts/download-model.sh
 ok "Model files in models/"
 
 step "4. Pi $PI_VERSION"
